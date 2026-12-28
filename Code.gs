@@ -93,10 +93,15 @@ function admin(m) {
     var answer = String(m.answer || "").trim().slice(0, 8000);
     if (!answer) return { error: "回答が空です" };
     var what = r.kind === "contact" ? "お問い合わせ" : "フィードバック";
-    var text = answer + "\n\n──── もとの" + what + "（" + Utilities.formatDate(new Date(r.created_at), "Asia/Tokyo", "yyyy/MM/dd HH:mm") + "）────\n" + (r.subject ? "用件：" + r.subject + "\n\n" : "") + r.body +
-      "\n\n返信用のメール：" + (r.reply_email || "なし") + (r.reply_email ? "\n（このメールに「返信」すると、送り先がこの人になります）" : "");
-    var opt = { name: "RIUのゲーム制作部屋" }; if (r.reply_email) opt.replyTo = r.reply_email;
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "【回答】" + (r.subject || r.body.split("\n")[0].slice(0, 40)), text, opt);
+    var when = Utilities.formatDate(new Date(r.created_at), "Asia/Tokyo", "yyyy/MM/dd HH:mm"), me = Session.getEffectiveUser().getEmail();
+    var quote = "\n\n──── もとの" + what + "（" + when + "）────\n" + (r.subject ? "用件：" + r.subject + "\n\n" : "") + r.body;
+    if (r.kind === "contact" && r.reply_email) {
+      // お問い合わせ：質問した人に直接送る（控えは BCC で自分にも届く）。相手が返信すると自分に届く
+      MailApp.sendEmail(r.reply_email, "【RIUのゲーム制作部屋】" + (r.subject ? "「" + r.subject + "」への" : "お問い合わせへの") + "回答", answer + "\n\n――\nRIUのゲーム制作部屋\nhttps://riu11.github.io/riu-gameroom/" + quote, { name: "RIUのゲーム制作部屋", replyTo: me, bcc: me });
+    } else {
+      // フィードバック：メモを自分あてに送る
+      MailApp.sendEmail(me, "【メモ】" + r.body.split("\n")[0].slice(0, 40), answer + quote, { name: "RIUのゲーム制作部屋" });
+    }
     var sh = sheet(); sh.getRange(r.row, 9, 1, 2).setValues([[answer, new Date()]]);
     if (r.kind === "feedback" && STATES.indexOf(m.status) >= 0) sh.getRange(r.row, 11).setValue(m.status);
     return { ok: true };

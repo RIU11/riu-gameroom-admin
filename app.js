@@ -95,7 +95,7 @@
       '<section class="card answer"><h2>' + (fb ? "状態とメモ" : "回答") + "</h2>" +
       (fb ? '<div class="states" role="radiogroup" aria-label="状態">' + STATES.map(function (x) { return '<button type="button" data-state="' + x[0] + '" class="s-' + x[1] + ((m.status || "保留") === x[0] ? " on" : "") + '" aria-pressed="' + ((m.status || "保留") === x[0]) + '">' + x[0] + "</button>"; }).join("") + "</div>" : "") +
       (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
-      '<form data-answer><textarea name="answer" rows="8" maxlength="8000" placeholder="' + (fb ? "メモ（今後すること・直した内容など）" : "回答を書く") + '">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn quiet" type="button" data-save>保存</button><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">「保存」は、ここに残すだけでメールは送りません。「送信」すると、' + (fb ? "メモともとの文が、自分の Gmail に届きます（送った人には届きません）。" : "回答ともとの文が、自分の Gmail に届きます。" + (m.reply_email ? "届いたメールに「返信」すると、送り先が質問した人（" + esc(m.reply_email) + "）になります。" : "")) + "</p></form></section>";
+      '<form data-answer' + (m.kind === "contact" && m.reply_email ? ' data-to="' + esc(m.reply_email) + '"' : "") + '><textarea name="answer" rows="8" maxlength="8000" placeholder="' + (fb ? "メモ（今後すること・直した内容など）" : "回答を書く") + '">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn quiet" type="button" data-save>保存</button><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">「保存」は、ここに残すだけでメールは送りません。「送信」すると、' + (fb ? "メモともとの文が、自分の Gmail に届きます（送った人には届きません）。" : (m.reply_email ? "質問した人（" + esc(m.reply_email) + "）に、あなたの Gmail から回答が届きます。控えは自分にも届き、相手が返信すると自分の Gmail に来ます。" : "返信用のメールがないので、自分の Gmail に届きます。")) + "</p></form></section>";
   }
   function draw() {
     bar();
@@ -157,8 +157,10 @@
     var f = e.target.closest("[data-answer]"); if (!f) return; e.preventDefault();
     var id = route()[1], said = f.querySelector(".said"), b = f.querySelector("[type=submit]"), text = f.answer.value.trim();
     if (!text) { said.className = "said bad"; said.textContent = "送る文を書いてください。"; return; }
+    var to = f.dataset.to;
+    if (to && !confirm(to + " に回答を送ります。よろしいですか？")) return;
     b.disabled = true; said.className = "said"; said.textContent = "送っています…";
-    call("answer", { id: id, answer: text, status: nowState() }).then(refresh).then(function () { talk("回答を送りました"); draw(); })
+    call("answer", { id: id, answer: text, status: nowState() }).then(refresh).then(function () { talk(to ? "回答を送りました" : "送りました"); draw(); })
       .catch(function (err) { said.className = "said bad"; said.textContent = "送れませんでした：" + err.message; b.disabled = false; });
   });
   // 今えらんでいる状態（フィードバックだけ）
