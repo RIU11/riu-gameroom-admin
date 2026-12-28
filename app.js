@@ -3,8 +3,8 @@
 (function () {
   "use strict";
   var page = document.getElementById("page"), nav = document.getElementById("nav"), acts = document.getElementById("acts");
-  var SAVED = "riuadmin:conn", conf = pick(), db = null, me = null, items = [], view = { status: "未対応", kind: "" }, live = null;
-  var STATUS = ["未対応", "対応中", "済み"], KIND = { feedback: "フィードバック", contact: "直接連絡" };
+  var SAVED = "riuadmin:conn", conf = pick(), db = null, me = null, items = [], live = null;
+  var KIND = { feedback: "フィードバック", contact: "直接連絡" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function when(t) { var d = new Date(t); return d.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) + " " + d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }); }
@@ -124,18 +124,16 @@
   }
   function count(s) { return items.filter(function (m) { return m.status === s; }).length; }
   function chrome() {
-    var n = count("未対応");
+    var n = items.filter(function (m) { return !m.answered_at; }).length;
     document.title = (n ? "(" + n + ") " : "") + "管理｜RIUのゲーム制作部屋";
-    nav.innerHTML = me ? '<a href="#/" class="' + (route()[0] === "" ? "on" : "") + '">届いた物' + (n ? "<i>" + n + "</i>" : "") + '</a><a href="#/setup" class="' + (route()[0] === "setup" ? "on" : "") + '">準備</a>' : "";
-    acts.innerHTML = me ? (("Notification" in window) && Notification.permission !== "granted" ? '<button class="ask" data-notify>通知をオン</button>' : "") + '<button class="ask" data-out>ログアウト</button>' : "";
+    nav.innerHTML = "";
+    acts.innerHTML = me ? '<button class="ask" data-out>ログアウト</button>' : "";
   }
+  // 一覧：新しい順に並べるだけ。押すと回答のページ
   function list() {
-    var shown = items.filter(function (m) { return (!view.status || m.status === view.status) && (!view.kind || m.kind === view.kind); });
-    function tab(key, value, label, n) { return '<button class="' + (view[key] === value ? "on" : "") + '" data-view="' + key + '" data-value="' + value + '">' + label + (n != null ? " <small>" + n + "</small>" : "") + "</button>"; }
-    return '<h1 class="title">届いた物</h1><div class="bar"><div class="tabs">' + tab("status", "", "すべて", items.length) + STATUS.map(function (s) { return tab("status", s, s, count(s)); }).join("") + '</div><div class="tabs">' + tab("kind", "", "両方") + tab("kind", "feedback", "フィードバック") + tab("kind", "contact", "直接連絡") + "</div></div>" +
-      (shown.length ? '<ul class="list">' + shown.map(function (m) {
-        return '<li><a href="#/m/' + m.id + '" class="row s' + STATUS.indexOf(m.status) + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span><span class="st">' + esc(m.status) + '</span><time>' + when(m.created_at) + "</time></a></li>";
-      }).join("") + "</ul>" : '<p class="empty">' + (items.length ? "ここに当てはまる物はありません。" : "まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。") + "</p>");
+    return '<h1 class="title">届いた物</h1>' + (items.length ? '<ul class="list">' + items.map(function (m) {
+      return '<li><a href="#/m/' + m.id + '" class="row' + (m.answered_at ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span><span class="st">' + (m.answered_at ? "回答済み" : "") + "</span><time>" + when(m.created_at) + "</time></a></li>";
+    }).join("") + "</ul>" : '<p class="empty">まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。</p>');
   }
   function detail(id) {
     var m = items.filter(function (x) { return x.id === id; })[0];
@@ -144,8 +142,6 @@
       (m.game ? "<dt>どれについて</dt><dd>" + esc(m.game) + "</dd>" : "") + (m.category ? "<dt>種類</dt><dd>" + esc(m.category) + "</dd>" : "") +
       (m.kind === "feedback" && !m.reply_email ? "" : "<dt>返信用のメール</dt><dd>" + (m.reply_email ? '<a href="mailto:' + esc(m.reply_email) + "?subject=" + encodeURIComponent("Re: " + title(m)) + '">' + esc(m.reply_email) + "</a>" : "なし") + "</dd>") + '</dl><div class="body">' + esc(m.body) + "</div>" + (m.shots && m.shots.length ? '<div class="shots" data-shots>' + m.shots.map(function () { return '<a class="shot" target="_blank" rel="noopener"><span>読みこみ中…</span></a>'; }).join("") + "</div>" : "") +
       (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + [["page", "ページ"], ["browser", "ブラウザー"], ["language", "言語"], ["screen", "画面"], ["window", "窓"], ["scale", "倍率"], ["timezone", "時間帯"], ["site", "サイトの版"]].map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" +
-      '<section class="card"><div class="line"><label class="f inline"><span>状態</span><select data-status>' + STATUS.map(function (s) { return "<option" + (s === m.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + '</select></label><button class="link danger" data-del>消す</button></div>' +
-      '<label class="f"><span>メモ<small>自分だけが見る</small></span><textarea data-note rows="2" maxlength="4000">' + esc(m.note || "") + "</textarea></label></section>" +
       '<section class="card answer"><h2>回答</h2>' + (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
       '<form data-answer><textarea name="answer" rows="8" required maxlength="8000" placeholder="回答を書く">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">送信すると、回答ともとの文が、設定した自分のメールアドレスに届きます。' + (m.reply_email ? "届いたメールに「返信」すると、送り先が質問した人（" + esc(m.reply_email) + "）になります。" : "この人は返信用のメールを入れていません。") + "</p></form></section>";
   }
@@ -169,12 +165,6 @@
       [].forEach.call(box.children, function (a, i) { var u = r.data[i] && r.data[i].signedUrl; if (!u) { a.innerHTML = "<span>見つかりません</span>"; return; } a.href = u; a.innerHTML = '<img src="' + esc(u) + '" alt="スクリーンショット ' + (i + 1) + '">'; });
     }).catch(function () { [].forEach.call(box.children, function (a) { a.innerHTML = "<span>読みこめません</span>"; }); });
   }
-  function save(id, patch, msg) {
-    return db.from("messages").update(patch).eq("id", id).select().single().then(function (r) {
-      if (r.error) throw r.error;
-      items = items.map(function (x) { return x.id === id ? r.data : x; }); if (msg) talk(msg); chrome();
-    }).catch(function (e) { talk("保存できませんでした：" + (e.message || ""), true); });
-  }
   function call(body) {
     return db.functions.invoke("send-answer", { body: body }).then(function (r) {
       if (r.error) return (r.error.context && r.error.context.json ? r.error.context.json() : Promise.resolve({})).then(function (j) { throw new Error(j.error || r.error.message); });
@@ -184,9 +174,7 @@
 
   document.addEventListener("click", function (e) {
     var t;
-    if ((t = e.target.closest("[data-view]"))) { view[t.dataset.view] = t.dataset.value; draw(); }
     if (e.target.closest("[data-out]")) { db.auth.signOut().then(function () { me = null; items = []; if (live) db.removeChannel(live); location.hash = "#/"; draw(); }); }
-    if (e.target.closest("[data-notify]")) { Notification.requestPermission().then(function () { chrome(); if (Notification.permission === "granted") talk("新しく届いたら知らせます（このページを開いている間）"); }); }
     if (e.target.closest("[data-next]")) go(step + 1);
     if ((t = e.target.closest("[data-copy]"))) {
       var b = t; fetch(t.dataset.copy, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (s) { return navigator.clipboard.writeText(s); }).then(function () { b.textContent = "コピーしました"; }).catch(function () { talk("コピーできませんでした", true); });
@@ -198,14 +186,6 @@
         .then(function () { said.textContent = "送りました。メールが届いたら完了です。"; setTimeout(function () { go(STEPS.length - 1); }, 2500); })
         .catch(function (err) { said.className = "said bad"; said.textContent = err.message; }).then(function () { t.disabled = false; });
     }
-    if (e.target.closest("[data-del]") && confirm("この1件を消しますか？もとにはもどせません。")) {
-      var id = route()[1], gone = (items.filter(function (x) { return x.id === id; })[0] || {}).shots || [];
-      (gone.length ? db.storage.from("shots").remove(gone) : Promise.resolve()).then(function () { return db.from("messages").delete().eq("id", id); }).then(function (r) { if (r.error) return talk("消せませんでした", true); items = items.filter(function (x) { return x.id !== id; }); talk("消しました"); location.hash = "#/"; });
-    }
-  });
-  document.addEventListener("change", function (e) {
-    if (e.target.matches("[data-status]")) save(route()[1], { status: e.target.value }, "状態を「" + e.target.value + "」にしました");
-    if (e.target.matches("[data-note]")) save(route()[1], { note: e.target.value || null }, "メモを保存しました");
   });
   document.addEventListener("submit", function (e) {
     var f = e.target.closest("[data-answer]"); if (!f) return; e.preventDefault();
@@ -223,7 +203,6 @@
       var m = p.new; if (items.some(function (x) { return x.id === m.id; })) return;
       items.unshift(m); if (route()[0] === "") draw(); else chrome();
       talk(KIND[m.kind] + "が届きました");
-      if ("Notification" in window && Notification.permission === "granted") { var n = new Notification(KIND[m.kind] + "が届きました", { body: title(m) + "\n" + m.body.slice(0, 80), tag: m.id }); n.onclick = function () { window.focus(); location.hash = "#/m/" + m.id; }; }
     }).subscribe();
   }
   function start() { return load().then(function () { listen(); if (route()[0] === "setup") location.hash = "#/"; draw(); }).catch(function (e) { page.innerHTML = '<p class="empty">読みこめませんでした：' + esc(e.message || "") + '</p><p><a class="link" href="#/setup">準備の画面</a></p>'; }); }

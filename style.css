@@ -109,3 +109,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
 .env{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
 .env summary{cursor:pointer;color:var(--soft);font-weight:900}
 .env .kv{margin-top:8px;font-size:13px}
+
+/* 一覧だけの形 */
+.row{grid-template-columns:120px minmax(0,1fr) 80px 110px}
+.row .st{background:none;border:0;color:var(--soft);font-weight:900;font-size:13px}
+.row.done b,.row.done small{color:var(--soft)}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .st:empty{display:none}}
