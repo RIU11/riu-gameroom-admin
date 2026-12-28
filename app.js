@@ -18,8 +18,8 @@
   function pickConf() {
     var c = window.RIU_ADMIN || {};
     if (c.url && c.key) return { url: c.url, key: c.key };
-    try { var s = JSON.parse(localStorage.getItem(CONN) || "null"); if (s && s.url && s.key) return s; } catch (e) { /* 準備から */ }
-    return null;
+    try { var s = JSON.parse(localStorage.getItem(CONN) || "null"); if (s && ref(s.url) && s.key) return { url: "https://" + ref(s.url) + ".supabase.co", key: s.key }; } catch (e) { /* 準備から */ }
+    localStorage.removeItem(CONN); return null;
   }
   function pickKey() {
     var m = /[#&]k=([0-9a-f]{64})/.exec(location.hash);
@@ -30,6 +30,7 @@
   function dash(path) { return "https://supabase.com/dashboard/project/" + ref(conf.url) + path; }
   // 管理の頼みは全部ここを通す
   function call(action, more) {
+    if (navigator.onLine === false) return Promise.reject(new Error("インターネットにつながっていません"));
     return fetch(conf.url + "/functions/v1/admin", { method: "POST", headers: headers(), body: JSON.stringify(Object.assign({ action: action, key: key }, more || {})) })
       .then(function (r) {
         if (r.status === 404) { var e = new Error("関数がまだありません"); e.missing = true; throw e; }
@@ -58,6 +59,7 @@
   }
   function jwt(k) { try { return atob(k.split(".")[1] || ""); } catch (e) { return ""; } }
 
+  function offline() { page.innerHTML = '<p class="empty">インターネットにつながっていません。つながったら、開き直してください。</p>'; }
   function setupView() {
     // 表があるか（無ければ 404）。関数は call で分かる
     var h = { apikey: conf.key }; if (/^eyJ/.test(conf.key)) h.Authorization = "Bearer " + conf.key;
@@ -65,7 +67,7 @@
       page.innerHTML = '<div class="setup"><h1 class="title">はじめの準備</h1><p class="note top">2つだけです。終わると自動で次に進みます。</p>' +
         '<section class="card step' + (table ? " ok" : "") + '"><h2><span>1</span>表を作る' + (table ? "<em>できました</em>" : "") + '</h2><p>「SQL をコピー」→「SQL Editor を開く」→ 貼って右下の <b>Run</b>。</p><div class="two"><button class="btn" data-copy="setup.sql">SQL をコピー</button><a class="btn quiet" href="' + dash("/sql/new") + '" target="_blank" rel="noopener">SQL Editor を開く</a></div></section>' +
         '<section class="card step"><h2><span>2</span>管理の仕組みを置く</h2><p>「コードをコピー」→「Edge Functions を開く」→「Deploy a new function」→「Via Editor」。名前を <code>admin</code> にして、中身を全部消してから貼り、「Deploy function」。そのあと、その関数の設定で <b>Verify JWT</b>（Enforce JWT Verification）を<b>オフ</b>にして保存。</p><div class="two"><button class="btn" data-copy="admin.ts">コードをコピー</button><a class="btn quiet" href="' + dash("/functions") + '" target="_blank" rel="noopener">Edge Functions を開く</a></div></section>' +
-        '<p class="said" id="said">待っています…</p></div>';
+        '<p class="said" id="said">待っています…</p><p class="note">つなぎ先：<code>' + esc(conf.url) + '</code>　' + (window.RIU_ADMIN && window.RIU_ADMIN.url ? "" : '<button class="link" data-reconnect>つなぎ直す</button>') + "</p></div>";
       clearInterval(setupView.t); setupView.t = setInterval(probe, 4000);
     });
   }
@@ -131,12 +133,12 @@
       // 管理用の端末がもうあるかは、ためしの合い鍵で聞く
       return fetch(conf.url + "/functions/v1/admin", { method: "POST", headers: headers(), body: JSON.stringify({ action: "check", key: "0".repeat(64) }) })
         .then(function (r) { if (r.status === 404 || r.status === 401) throw { missing: true }; return r.json(); })
-        .then(function (j) { bar(); if (j.fresh) claimView(); else lockedView("このブラウザーは、まだ合い鍵を覚えていません。"); })
-        .catch(function (e) { bar(); if (e && e.missing) setupView(); else page.innerHTML = '<p class="empty">つながりません。インターネットを確かめてください。</p>'; });
+        .then(function (j) { bar(); if (j.fresh) claimView(); else if (j.error) lockedView("このブラウザーは、まだ合い鍵を覚えていません。"); else setupView(); })
+        .catch(function () { bar(); if (navigator.onLine === false) offline(); else setupView(); });
     }
     return call("check").then(function (j) { mailReady = j.mail; return refresh(); }).then(function () { ready = true; draw(); }).catch(function (e) {
       bar();
-      if (e.missing || e.status === 401 && !e.fresh) setupView();
+      if (e.missing || e.status === 401 && !e.fresh || e instanceof TypeError) setupView();
       else if (e.fresh) { key = ""; localStorage.removeItem(KEY); claimView(); }
       else if (e.status === 403) lockedView("このブラウザーの合い鍵は、使えなくなっています。");
       else page.innerHTML = '<p class="empty">' + esc(e.message) + "</p>";
@@ -159,6 +161,7 @@
       if (confirm("ほかの端末で開くためのリンクをコピーします。\nこのリンクを知っている人は、届いた物を読んで回答できます。自分の端末にだけ送ってください。")) navigator.clipboard.writeText(link).then(function () { talk("リンクをコピーしました"); });
     }
     if (e.target.closest("[data-recheck]")) start();
+    if (e.target.closest("[data-reconnect]")) { localStorage.removeItem(CONN); conf = null; start(); }
   });
   document.addEventListener("submit", function (e) {
     var f = e.target.closest("[data-answer]"); if (!f) return; e.preventDefault();
