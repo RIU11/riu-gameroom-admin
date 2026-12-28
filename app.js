@@ -4,7 +4,9 @@
   "use strict";
   var page = document.getElementById("page"), acts = document.getElementById("acts");
   var URLKEY = "riuadmin:gas", KEY = "riuadmin:key", KIND = { feedback: "フィードバック", contact: "お問い合わせ" };
-  var GAS = /https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/;
+  // 学校や会社のアカウント（/a/macros/…/）や、いくつかのアカウントでログインしているとき（/u/1/）の形も受け付けて、ふつうの形に直す
+  var GAS = /https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)(?:\/u\/\d+)?\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/;
+  function plain(id) { return "https://script.google.com/macros/s/" + id + "/exec"; }
   var gas = pickUrl(), key = pickKey(), items = [], ready = false;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -14,7 +16,7 @@
   function title(m) { if (m.subject) return m.subject; var t = m.body.split("\n")[0]; return t.length > 40 ? t.slice(0, 40) + "…" : t; }
 
   // ---------------------------------------------------------------- つなぎ先と合い鍵
-  function pickUrl() { var c = (window.RIU_ADMIN || {}).gas; if (c) return c; var s = localStorage.getItem(URLKEY) || ""; return GAS.test(s) ? s : ""; }
+  function pickUrl() { var c = (window.RIU_ADMIN || {}).gas; if (c) return c; var s = localStorage.getItem(URLKEY) || ""; var m = GAS.exec(s); return m ? plain(m[1]) : ""; }
   function pickKey() {
     var m = /[#&]k=([0-9a-f]{64})/.exec(location.hash);
     if (m) { localStorage.setItem(KEY, m[1]); history.replaceState(null, "", location.pathname + "#/"); }
@@ -44,13 +46,20 @@
     if (input) {
       input.focus();
       input.addEventListener("input", function () {
-        var m = GAS.exec(input.value), said = document.getElementById("said");
-        if (!m) { said.className = "said" + (input.value ? " bad" : ""); said.textContent = input.value ? "「/exec」で終わる、ウェブアプリの URL を貼ってください。" : ""; return; }
+        var v = input.value.trim(), m = GAS.exec(v), said = document.getElementById("said");
+        if (!m) { said.className = "said" + (v ? " bad" : ""); said.textContent = v ? (/\/macros\/library\//.test(v) ? "これは「ライブラリ」の URL です。「デプロイ」→「新しいデプロイ」→ 歯車で「ウェブアプリ」を選んでデプロイし、出てきた「ウェブアプリ」の URL（/exec で終わる物）を貼ってください。" : /script\.google\.com\/(home|d\/|u\/\d+\/home)/.test(v) ? "これは編集の画面の URL です。「デプロイ」→「デプロイを管理」の「ウェブアプリ」の URL（/exec で終わる物）を貼ってください。" : "「/exec」で終わる、ウェブアプリの URL を貼ってください。") : ""; return; }
+        if (m[2] === "dev") { said.className = "said bad"; said.textContent = "これはテスト用の URL（/dev）です。「デプロイ」→「デプロイを管理」の「ウェブアプリ」の URL（/exec で終わる物）を貼ってください。"; return; }
+        var url = plain(m[1]);
         said.className = "said"; said.textContent = "確かめています…";
-        fetch(m[0]).then(function (r) { return r.json(); }).then(function (j) {
-          if (j.name !== "riu-gameroom") throw 0;
-          gas = m[0]; localStorage.setItem(URLKEY, gas); start();
-        }).catch(function () { said.className = "said bad"; said.textContent = "つながりません。「アクセスできるユーザー」が「全員」になっているか、コードを全部貼ったかを確かめてください。"; });
+        fetch(url).then(function (r) { return r.text(); }).then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) { /* JSON でない */ }
+          if (j && j.name === "riu-gameroom") { gas = url; localStorage.setItem(URLKEY, gas); start(); return; }
+          throw new Error(/doGet/.test(t) ? "nocode" : "other");
+        }).catch(function (e) {
+          said.className = "said bad";
+          said.innerHTML = (e && e.message === "nocode" ? "つながりましたが、コードが入っていません。Apps Script で貼ったあと<b>保存（Ctrl + S）</b>してから、「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」にして「デプロイ」を押してください。"
+            : "つながりません。<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener\">この URL を新しいタブで開いて</a>、何が出るかを見てください。<ul class=\"how\"><li><code>{\"ok\":true,\"name\":\"riu-gameroom\"}</code> と出る → もう一度ここに貼り直す</li><li>Google のログインや「アクセス権が必要です」が出る → 「アクセスできるユーザー」を「全員」にして、<b>新しいバージョンでデプロイし直す</b>（設定を変えただけでは前の版のまま）。学校のアカウントで作ったときは、ふだんの Gmail のアカウントで作り直す</li><li>「スクリプト関数が見つかりません：doGet」→ コードを貼って保存してから、新しいバージョンでデプロイし直す</li></ul>");
+        });
       });
     }
   }
@@ -123,9 +132,17 @@
     if (e.target.closest("[data-reset]")) { localStorage.removeItem(URLKEY); gas = (window.RIU_ADMIN || {}).gas || ""; if (!gas) setupView(2); else start(); }
     if ((t = e.target.closest("[data-claim]"))) {
       var btn = t; btn.disabled = true; var a = new Uint8Array(32); crypto.getRandomValues(a); var k = Array.from(a).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
-      key = k;
-      call("claim").then(function () { localStorage.setItem(KEY, k); talk("このブラウザーで管理できるようになりました"); start(); })
-        .catch(function (err) { key = ""; var said = document.getElementById("said"); said.className = "said bad"; said.textContent = err.message; btn.disabled = false; });
+      // 先に覚えておく（返事が届かなくても、登録だけできていたときに合い鍵をなくさない）
+      key = k; localStorage.setItem(KEY, k);
+      var said = document.getElementById("said"); said.className = "said"; said.textContent = "登録しています…（はじめは10秒くらいかかります）";
+      var done = function () { talk("このブラウザーで管理できるようになりました"); start(); };
+      call("claim").then(done).catch(function (err) {
+        // 登録できていたかを、覚えた合い鍵で確かめる
+        call("check").then(done).catch(function () {
+          key = ""; localStorage.removeItem(KEY); said.className = "said bad"; btn.disabled = false;
+          said.innerHTML = /もう別/.test(err.message) ? "もう別の合い鍵が登録されています。自分の端末で登録したのに合い鍵が残っていないときは、Apps Script の左の歯車（プロジェクトの設定）→ いちばん下の「スクリプト プロパティ」で <b>adminHash</b> を削除して保存し、もう一度押してください。" : esc(err.message);
+        });
+      });
     }
     if (e.target.closest("[data-share]")) {
       var link = location.origin + location.pathname + "#k=" + key;
