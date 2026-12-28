@@ -10,7 +10,7 @@
   function when(t) { var d = new Date(t); return d.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) + " " + d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }); }
   function talk(t, bad) { var el = document.getElementById("talk"); el.textContent = t; el.className = "on" + (bad ? " bad" : ""); clearTimeout(talk.t); talk.t = setTimeout(function () { el.className = ""; }, 3200); }
   function route() { return location.hash.replace(/^#\/?/, "").split("/"); }
-  function title(m) { return m.subject || ((m.category || KIND[m.kind]) + (m.game ? "／" + m.game : "")); }
+  function title(m) { if (m.subject) return m.subject; if (m.category) return m.category + (m.game ? "／" + m.game : ""); var t = m.body.split("\n")[0]; return t.length > 40 ? t.slice(0, 40) + "…" : t; }
 
   // ---------------------------------------------------------------- つなぎ先
   function pick() {
@@ -21,7 +21,7 @@
   }
   function ref(url) { var m = /^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(url || ""); return m ? m[1] : ""; }
   function dash(path) { return "https://supabase.com/dashboard/project/" + ref(conf.url) + path; }
-  function headers(c) { var h = { apikey: c.key }; if (/^eyJ/.test(c.key)) h.Authorization = "Bearer " + c.key; return h; }
+  function headers(c) { return { apikey: c.key, Authorization: "Bearer " + c.key }; }
   function connect() { db = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, storageKey: "riuadmin:auth" } }); }
 
   // ---------------------------------------------------------------- 最初の準備（画面つきの案内。できたことが分かったら自動で次へ）
@@ -134,7 +134,7 @@
     function tab(key, value, label, n) { return '<button class="' + (view[key] === value ? "on" : "") + '" data-view="' + key + '" data-value="' + value + '">' + label + (n != null ? " <small>" + n + "</small>" : "") + "</button>"; }
     return '<h1 class="title">届いた物</h1><div class="bar"><div class="tabs">' + tab("status", "", "すべて", items.length) + STATUS.map(function (s) { return tab("status", s, s, count(s)); }).join("") + '</div><div class="tabs">' + tab("kind", "", "両方") + tab("kind", "feedback", "フィードバック") + tab("kind", "contact", "直接連絡") + "</div></div>" +
       (shown.length ? '<ul class="list">' + shown.map(function (m) {
-        return '<li><a href="#/m/' + m.id + '" class="row s' + STATUS.indexOf(m.status) + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span><span class="st">' + esc(m.status) + '</span><time>' + when(m.created_at) + "</time></a></li>";
+        return '<li><a href="#/m/' + m.id + '" class="row s' + STATUS.indexOf(m.status) + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span><span class="st">' + esc(m.status) + '</span><time>' + when(m.created_at) + "</time></a></li>";
       }).join("") + "</ul>" : '<p class="empty">' + (items.length ? "ここに当てはまる物はありません。" : "まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。") + "</p>");
   }
   function detail(id) {
@@ -142,7 +142,8 @@
     if (!m) return '<a class="back" href="#/">一覧へもどる</a><p class="empty">見つかりません。消されたかもしれません。</p>';
     return '<a class="back" href="#/">一覧へもどる</a><article class="card msg"><div class="head"><span class="tag ' + m.kind + '">' + KIND[m.kind] + "</span><time>" + new Date(m.created_at).toLocaleString("ja-JP") + "</time></div><h1>" + esc(title(m)) + '</h1><dl class="kv">' +
       (m.game ? "<dt>どれについて</dt><dd>" + esc(m.game) + "</dd>" : "") + (m.category ? "<dt>種類</dt><dd>" + esc(m.category) + "</dd>" : "") +
-      "<dt>返信用のメール</dt><dd>" + (m.reply_email ? '<a href="mailto:' + esc(m.reply_email) + "?subject=" + encodeURIComponent("Re: " + title(m)) + '">' + esc(m.reply_email) + "</a>" : "なし") + '</dd></dl><div class="body">' + esc(m.body) + "</div></article>" +
+      (m.kind === "feedback" && !m.reply_email ? "" : "<dt>返信用のメール</dt><dd>" + (m.reply_email ? '<a href="mailto:' + esc(m.reply_email) + "?subject=" + encodeURIComponent("Re: " + title(m)) + '">' + esc(m.reply_email) + "</a>" : "なし") + "</dd>") + '</dl><div class="body">' + esc(m.body) + "</div>" + (m.shots && m.shots.length ? '<div class="shots" data-shots>' + m.shots.map(function () { return '<a class="shot" target="_blank" rel="noopener"><span>読みこみ中…</span></a>'; }).join("") + "</div>" : "") +
+      (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + [["page", "ページ"], ["browser", "ブラウザー"], ["language", "言語"], ["screen", "画面"], ["window", "窓"], ["scale", "倍率"], ["timezone", "時間帯"], ["site", "サイトの版"]].map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" +
       '<section class="card"><div class="line"><label class="f inline"><span>状態</span><select data-status>' + STATUS.map(function (s) { return "<option" + (s === m.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + '</select></label><button class="link danger" data-del>消す</button></div>' +
       '<label class="f"><span>メモ<small>自分だけが見る</small></span><textarea data-note rows="2" maxlength="4000">' + esc(m.note || "") + "</textarea></label></section>" +
       '<section class="card answer"><h2>回答</h2>' + (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
@@ -156,8 +157,18 @@
     if (!me) { chrome(); page.innerHTML = '<section class="card narrow"><h2>ログイン</h2>' + loginForm() + '<p class="note"><a class="link" href="#/setup">準備の画面</a></p></section>'; bindLogin(start); return; }
     chrome();
     page.innerHTML = r[0] === "m" ? detail(r[1]) : list();
+    if (r[0] === "m") pictures(r[1]);
   }
 
+  // 画像は外から見えない所にあるので、1時間だけ開ける URL をもらって出す
+  function pictures(id) {
+    var m = items.filter(function (x) { return x.id === id; })[0], box = page.querySelector("[data-shots]");
+    if (!m || !box) return;
+    db.storage.from("shots").createSignedUrls(m.shots, 3600).then(function (r) {
+      if (r.error) throw r.error;
+      [].forEach.call(box.children, function (a, i) { var u = r.data[i] && r.data[i].signedUrl; if (!u) { a.innerHTML = "<span>見つかりません</span>"; return; } a.href = u; a.innerHTML = '<img src="' + esc(u) + '" alt="スクリーンショット ' + (i + 1) + '">'; });
+    }).catch(function () { [].forEach.call(box.children, function (a) { a.innerHTML = "<span>読みこめません</span>"; }); });
+  }
   function save(id, patch, msg) {
     return db.from("messages").update(patch).eq("id", id).select().single().then(function (r) {
       if (r.error) throw r.error;
@@ -188,7 +199,8 @@
         .catch(function (err) { said.className = "said bad"; said.textContent = err.message; }).then(function () { t.disabled = false; });
     }
     if (e.target.closest("[data-del]") && confirm("この1件を消しますか？もとにはもどせません。")) {
-      var id = route()[1]; db.from("messages").delete().eq("id", id).then(function (r) { if (r.error) return talk("消せませんでした", true); items = items.filter(function (x) { return x.id !== id; }); talk("消しました"); location.hash = "#/"; });
+      var id = route()[1], gone = (items.filter(function (x) { return x.id === id; })[0] || {}).shots || [];
+      (gone.length ? db.storage.from("shots").remove(gone) : Promise.resolve()).then(function () { return db.from("messages").delete().eq("id", id); }).then(function (r) { if (r.error) return talk("消せませんでした", true); items = items.filter(function (x) { return x.id !== id; }); talk("消しました"); location.hash = "#/"; });
     }
   });
   document.addEventListener("change", function (e) {

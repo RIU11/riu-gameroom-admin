@@ -101,3 +101,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
   .row .tag{grid-area:tag}.row time{grid-area:time}.row .main{grid-area:main}.row .st{grid-area:st;justify-self:start;padding:1px 10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pic{font-style:normal;font-size:12px;font-weight:900;color:var(--soft);border:1px solid var(--line);border-radius:3px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:16px}
+.shot{display:grid;place-items:center;aspect-ratio:16/10;background:#000;border-radius:6px;overflow:hidden;color:var(--soft);font-size:13px}
+.shot img{width:100%;height:100%;object-fit:contain}
+.env{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.env summary{cursor:pointer;color:var(--soft);font-weight:900}
+.env .kv{margin-top:8px;font-size:13px}
