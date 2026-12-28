@@ -1,0 +1,54 @@
+{
+  "rules": {
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".validate": "newData.isString() && newData.parent().parent().parent().child('names').child(newData.val().toLowerCase()).val() === $uid"
+        },
+        "since": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "names": {
+      ".read": "auth != null",
+      "$name": {
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".validate": "$name.matches(/^[^ ]{2,16}$/)"
+      }
+    },
+    "requests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.uid === $from",
+          ".write": "auth != null && ((auth.uid === $from && $from !== $to && !root.child('friends').child($from).child($to).exists()) || auth.uid === $to)",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$other": {
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('requests').child($uid).child($other).exists())) || (auth.uid === $other && (!newData.exists() || root.child('requests').child($other).child($uid).exists())))",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "status": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "playtime": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
+        ".write": "auth != null && auth.uid === $uid",
+        "$game": { "$device": { ".validate": "newData.isNumber() && newData.val() >= 0" } }
+      }
+    }
+  }
+}

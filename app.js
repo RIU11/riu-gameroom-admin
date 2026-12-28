@@ -81,7 +81,7 @@
     document.title = (n ? "(" + n + ") " : "") + "管理｜RIUのゲーム制作部屋";
   }
   function list() {
-    return '<h1 class="title">届いた物</h1>' + (items.length ? '<ul class="list">' + items.map(function (m) {
+    return '<div class="titlebar"><h1 class="title">届いた物</h1><a class="link" href="#/firebase">アカウントとフレンドの準備 ›</a></div>' + (items.length ? '<ul class="list">' + items.map(function (m) {
       return '<li><a href="#/m/' + m.id + '" class="row' + ((m.kind === "contact" ? m.answered_at : m.status === "解決済み") ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + (m.kind === "feedback" ? '<span class="st s-' + (SCLS[m.status] || "hold") + '">' + esc(m.status || "保留") + "</span>" : '<span class="st">' + (m.answered_at ? "回答済み" : "") + "</span>") + "<time>" + when(m.created_at) + "</time></a></li>";
     }).join("") + "</ul>" : '<p class="empty">まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。</p>');
   }
@@ -100,6 +100,7 @@
   function draw() {
     bar();
     var r = route();
+    if (r[0] === "firebase") { window.RIUFirebaseSetup(page); return; }
     if (r[0] !== "m") { page.innerHTML = list(); return; }
     page.innerHTML = '<a class="back" href="#/">一覧へもどる</a><p class="empty">読みこんでいます…</p>';
     call("get", { id: r[1] }).then(function (j) { if (route()[1] === r[1]) page.innerHTML = detail(j.item, j.pics || []); })
@@ -182,7 +183,7 @@
   });
   window.addEventListener("hashchange", function () { if (ready) draw(); });
   // 開いている間は、1分ごとと、ページにもどったときに新しい物を見る
-  function tick() { if (ready && route()[0] !== "m") refresh().then(function () { if (route()[0] !== "m") draw(); }).catch(function () { /* 次で */ }); }
+  function tick() { if (ready && route()[0] === "") refresh().then(function () { if (route()[0] === "") draw(); }).catch(function () { /* 次で */ }); }
   setInterval(tick, 60000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
 
   start();
