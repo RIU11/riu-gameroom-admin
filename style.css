@@ -115,3 +115,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
 .row .st{background:none;border:0;color:var(--soft);font-weight:900;font-size:13px}
 .row.done b,.row.done small{color:var(--soft)}
 @media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .st:empty{display:none}}
+
+/* ログインなしの形 */
+.note.top{margin:-6px 0 18px}
+.step h2{display:flex;align-items:center;gap:12px}
+.step h2 span{font:400 18px/1 Dela;color:var(--ink);background:var(--mark);width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.step.ok h2 span{background:var(--soft)}
+.step h2 em{font-style:normal;font-size:14px;color:var(--soft);font-weight:900}
+.step.ok p,.step.ok .two{display:none}
+.card.warn{border-left:4px solid var(--mark);font-size:15px}
+.card.warn a{text-decoration:underline;text-underline-offset:3px}
