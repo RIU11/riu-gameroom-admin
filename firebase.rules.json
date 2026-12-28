@@ -37,6 +37,16 @@
         }
       }
     },
+    "invites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((auth.uid === $from && root.child('friends').child($to).child($from).exists()) || auth.uid === $to) && (newData.exists() ? auth.uid === $from : true)",
+          ".validate": "newData.hasChildren(['game', 'code', 'at']) && newData.child('game').isString() && newData.child('game').val().matches(/^[a-z0-9]{1,40}$/) && newData.child('code').isString() && newData.child('code').val().matches(/^[A-Za-z0-9]{1,20}$/) && newData.child('at').isNumber()",
+          "$other": { ".validate": "$other === 'game' || $other === 'code' || $other === 'at'" }
+        }
+      }
+    },
     "status": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
