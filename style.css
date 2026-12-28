@@ -125,3 +125,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
 .step.ok p,.step.ok .two{display:none}
 .card.warn{border-left:4px solid var(--mark);font-size:15px}
 .card.warn a{text-decoration:underline;text-underline-offset:3px}
+
+/* フィードバックの状態：解決済み＝緑、要検討＝赤、保留＝フィードバックの色 */
+:root{--solved:#5ed08b;--todo:#ff5a5a}
+.st.s-solved{color:var(--solved);border:1px solid var(--solved)}.st.s-todo{color:var(--todo);border:1px solid var(--todo)}.st.s-hold{color:var(--fb);border:1px solid var(--fb)}
+.states{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.states button{border:1px solid var(--line);border-radius:20px;padding:5px 18px;font-weight:900;font-size:14px;color:var(--soft)}
+.states .s-solved.on{background:var(--solved);border-color:var(--solved);color:var(--ink)}
+.states .s-todo.on{background:var(--todo);border-color:var(--todo);color:var(--ink)}
+.states .s-hold.on{background:var(--fb);border-color:var(--fb);color:var(--ink)}
+.states button:not(.on):hover{color:var(--text);border-color:var(--soft)}
+.answer .two{display:flex;gap:10px}

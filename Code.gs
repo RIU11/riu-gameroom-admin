@@ -4,7 +4,8 @@
 // 届いた物はスプレッドシート「RIUのゲーム制作部屋 届いた物」、画像はフォルダー「RIUのゲーム制作部屋 スクリーンショット」（どちらも自分のドライブ、自分だけ見られる）
 // 回答は自分の Gmail から自分あてに送る（返信先は質問した人）
 
-var COLS = ["id", "届いた日時", "種類", "用件", "本文", "返信用メール", "画像", "環境", "回答", "回答した日時"];
+var COLS = ["id", "届いた日時", "種類", "用件", "本文", "返信用メール", "画像", "環境", "メモ", "回答した日時", "状態"];
+var STATES = ["保留", "要検討", "解決済み"]; // フィードバックの状態（新しく届いた物は保留）
 var KINDS = { feedback: "フィードバック", contact: "お問い合わせ" };
 
 function doGet() { return out({ ok: true, name: "riu-gameroom" }); }
@@ -27,7 +28,8 @@ function sheet() {
   if (id) { try { ss = SpreadsheetApp.openById(id); } catch (err) { ss = null; } }
   if (!ss) { ss = SpreadsheetApp.create("RIUのゲーム制作部屋 届いた物"); props().setProperty("sheet", ss.getId()); }
   var sh = ss.getSheets()[0];
-  if (sh.getLastRow() === 0) { sh.appendRow(COLS); sh.setFrozenRows(1); sh.getRange(1, 1, 1, COLS.length).setFontWeight("bold"); }
+  if (sh.getLastRow() === 0) { sh.appendRow(COLS); sh.setFrozenRows(1); }
+  if (sh.getRange(1, COLS.length).getValue() !== COLS[COLS.length - 1]) sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight("bold"); // 前の版の表にも新しい列の名前を足す
   return sh;
 }
 function folder() {
@@ -56,7 +58,7 @@ function receive(m) {
   });
   var info = m.info ? JSON.stringify(m.info).slice(0, 3000) : "";
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try { sheet().appendRow([id, new Date(), KINDS[kind], subject, body, kind === "contact" ? mail : "", shots.join(","), info, "", ""]); } finally { lock.releaseLock(); }
+  try { sheet().appendRow([id, new Date(), KINDS[kind], subject, body, kind === "contact" ? mail : "", shots.join(","), info, "", "", kind === "feedback" ? "保留" : ""]); } finally { lock.releaseLock(); }
   return { ok: true };
 }
 
@@ -68,18 +70,24 @@ function admin(m) {
   var saved = props().getProperty("adminHash");
   if (m.action === "claim") {
     if (saved) return { error: "もう別の合い鍵で使われています。その端末の「ほかの端末で開く」を使ってください" };
-    props().setProperty("adminHash", digest(key)); sheet(); folder(); return { ok: true };
+    sheet(); folder(); props().setProperty("adminHash", digest(key)); return { ok: true }; // 表とフォルダーを作れてから登録する（許可が足りないときに合い鍵だけ残らないように）
   }
   if (!saved) return { error: "まだ管理用の端末がありません", fresh: true };
   if (digest(key) !== saved) return { error: "合い鍵がちがいます", denied: true };
 
   if (m.action === "check") return { ok: true, mail: true };
-  if (m.action === "list") return { items: rows().map(function (r) { return { id: r.id, created_at: r.created_at, kind: r.kind, subject: r.subject, body: r.body.slice(0, 200), shots: r.shots, answered_at: r.answered_at }; }) };
+  if (m.action === "list") return { items: rows().map(function (r) { return { id: r.id, created_at: r.created_at, kind: r.kind, subject: r.subject, body: r.body.slice(0, 200), shots: r.shots, answered_at: r.answered_at, status: r.status }; }) };
   var r = rows().filter(function (x) { return x.id === m.id; })[0];
   if (!r) return { error: "見つかりません" };
   if (m.action === "get") {
     var pics = r.shots.map(function (fid) { try { var b = DriveApp.getFileById(fid).getBlob(); return "data:" + b.getContentType() + ";base64," + Utilities.base64Encode(b.getBytes()); } catch (err) { return ""; } });
     return { item: r, pics: pics };
+  }
+  // メモと状態だけ保存する（メールは送らない）
+  if (m.action === "save") {
+    var st = r.kind === "feedback" && STATES.indexOf(m.status) >= 0 ? m.status : r.status;
+    var sh0 = sheet(); sh0.getRange(r.row, 9).setValue(String(m.answer || "").slice(0, 8000)); sh0.getRange(r.row, 11).setValue(st);
+    return { ok: true };
   }
   if (m.action === "answer") {
     var answer = String(m.answer || "").trim().slice(0, 8000);
@@ -90,6 +98,7 @@ function admin(m) {
     var opt = { name: "RIUのゲーム制作部屋" }; if (r.reply_email) opt.replyTo = r.reply_email;
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "【回答】" + (r.subject || r.body.split("\n")[0].slice(0, 40)), text, opt);
     var sh = sheet(); sh.getRange(r.row, 9, 1, 2).setValues([[answer, new Date()]]);
+    if (r.kind === "feedback" && STATES.indexOf(m.status) >= 0) sh.getRange(r.row, 11).setValue(m.status);
     return { ok: true };
   }
   return { error: "知らない頼みです" };
@@ -99,6 +108,14 @@ function rows() {
   return sh.getRange(2, 1, n - 1, COLS.length).getValues().map(function (v, i) {
     var info = null; try { info = v[7] ? JSON.parse(v[7]) : null; } catch (err) { info = null; }
     return { row: i + 2, id: String(v[0]), created_at: v[1] ? new Date(v[1]).toISOString() : "", kind: v[2] === "お問い合わせ" ? "contact" : "feedback", subject: String(v[3] || ""), body: String(v[4] || ""), reply_email: String(v[5] || ""),
-      shots: v[6] ? String(v[6]).split(",") : [], info: info, answer: String(v[8] || ""), answered_at: v[9] ? new Date(v[9]).toISOString() : null };
+      shots: v[6] ? String(v[6]).split(",") : [], info: info, answer: String(v[8] || ""), answered_at: v[9] ? new Date(v[9]).toISOString() : null,
+      status: v[2] === "お問い合わせ" ? "" : (STATES.indexOf(String(v[10])) >= 0 ? String(v[10]) : "保留") };
   }).reverse();
+}
+
+// 許可を入れるための関数：Apps Script の画面で「mailTest」を選んで実行し、承認の画面で「すべて選択」→「続行」
+// （表・フォルダーを作り、自分あてに確認のメールを1通送る）
+function mailTest() {
+  sheet(); folder();
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "RIUのゲーム制作部屋：メールの確認", "メールの許可が入りました。このメールは消してかまいません。");
 }

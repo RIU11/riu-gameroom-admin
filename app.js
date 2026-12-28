@@ -3,6 +3,7 @@
 (function () {
   "use strict";
   var page = document.getElementById("page"), acts = document.getElementById("acts");
+  var STATES = [["保留", "hold"], ["要検討", "todo"], ["解決済み", "solved"]], SCLS = { "保留": "hold", "要検討": "todo", "解決済み": "solved" };
   var URLKEY = "riuadmin:gas", KEY = "riuadmin:key", KIND = { feedback: "フィードバック", contact: "お問い合わせ" };
   // 学校や会社のアカウント（/a/macros/…/）や、いくつかのアカウントでログインしているとき（/u/1/）の形も受け付けて、ふつうの形に直す
   var GAS = /https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)(?:\/u\/\d+)?\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/;
@@ -36,7 +37,7 @@
     var steps = [
       ["コードをコピー", '<p>下のボタンを押して、プログラムをコピーします。</p><button class="btn" data-copy="Code.gs" data-auto>コードをコピー</button>'],
       ["Apps Script に貼る", '<p>「Apps Script を開く」を押すと、Google の新しいプロジェクトが開きます。</p><ol class="how"><li>中に最初から入っている文字を<b>全部消す</b>（Ctrl + A → Delete）</li><li>コピーした物を貼る（Ctrl + V）</li><li>保存する（Ctrl + S）</li></ol><a class="btn" href="https://script.new" target="_blank" rel="noopener">Apps Script を開く</a><p class="note">このページにもどってくると、次に進みます。</p>'],
-      ["ウェブアプリにする", '<ol class="how"><li>右上の青い「<b>デプロイ</b>」→「<b>新しいデプロイ</b>」</li><li>左の歯車 →「<b>ウェブアプリ</b>」を選ぶ</li><li>「次のユーザーとして実行」は<b>自分</b>、「アクセスできるユーザー」は<b>全員</b></li><li>「デプロイ」→「アクセスを承認」→ 自分の Google アカウントを選ぶ</li><li>「このアプリは Google で確認されていません」と出たら、左下の「<b>詳細</b>」→「<b>（安全ではないページ）に移動</b>」→「<b>許可</b>」（自分で作ったプログラムなので大丈夫です）</li><li>出てきた「<b>ウェブアプリ</b>」の URL の横の「コピー」を押す</li></ol>' +
+      ["ウェブアプリにする", '<ol class="how"><li>右上の青い「<b>デプロイ</b>」→「<b>新しいデプロイ</b>」</li><li>左の歯車 →「<b>ウェブアプリ</b>」を選ぶ</li><li>「次のユーザーとして実行」は<b>自分</b>、「アクセスできるユーザー」は<b>全員</b></li><li>「デプロイ」→「アクセスを承認」→ 自分の Google アカウントを選ぶ</li><li>「このアプリは Google で確認されていません」と出たら、左下の「<b>詳細</b>」→「<b>（安全ではないページ）に移動</b>」→「<b>許可</b>」（自分で作ったプログラムなので大丈夫です）</li><li>出てきた「<b>ウェブアプリ</b>」の URL の横の「コピー」を押す</li><li>編集の画面にもどり、上の関数の選択を「<b>mailTest</b>」にして「<b>実行</b>」→ 承認の画面で「<b>すべて選択</b>」→「続行」（表・フォルダー・メールの許可が入り、自分に確認のメールが届きます）</li></ol><p class="note">Google のアカウントにいくつもログインしていると、承認の窓が「ファイルを開くことができません」になります。そのときは InPrivate の窓（Ctrl + Shift + N）で、そのアカウントだけでログインして実行してください。</p>' +
         '<label class="f"><span>コピーした URL を貼る</span><input id="gasurl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label><p class="said" id="said"></p>'],
       ["できた", '<p>つながりました。最後に、このブラウザーで管理できるようにします。</p><button class="btn" data-claim>このブラウザーで管理する</button><p class="said" id="said"></p>' + (gas ? '<p class="note">ほかの端末と公開サイトでも使えるように、この URL を Claude に伝えてください：<br><code>' + esc(gas) + "</code></p>" : "")]
     ];
@@ -76,22 +77,25 @@
   // ---------------------------------------------------------------- 一覧と回答
   function bar() {
     acts.innerHTML = ready ? '<button class="ask" data-share>ほかの端末で開く</button>' : "";
-    var n = items.filter(function (m) { return !m.answered_at; }).length;
+    var n = items.filter(function (m) { return m.kind === "contact" ? !m.answered_at : m.status === "要検討"; }).length; // 返事がまだのお問い合わせと、要検討のフィードバック
     document.title = (n ? "(" + n + ") " : "") + "管理｜RIUのゲーム制作部屋";
   }
   function list() {
     return '<h1 class="title">届いた物</h1>' + (items.length ? '<ul class="list">' + items.map(function (m) {
-      return '<li><a href="#/m/' + m.id + '" class="row' + (m.answered_at ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span><span class="st">' + (m.answered_at ? "回答済み" : "") + "</span><time>" + when(m.created_at) + "</time></a></li>";
+      return '<li><a href="#/m/' + m.id + '" class="row' + ((m.kind === "contact" ? m.answered_at : m.status === "解決済み") ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + (m.kind === "feedback" ? '<span class="st s-' + (SCLS[m.status] || "hold") + '">' + esc(m.status || "保留") + "</span>" : '<span class="st">' + (m.answered_at ? "回答済み" : "") + "</span>") + "<time>" + when(m.created_at) + "</time></a></li>";
     }).join("") + "</ul>" : '<p class="empty">まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。</p>');
   }
   function detail(m, pics) {
+    var fb = m.kind === "feedback";
     var env = [["page", "ページ"], ["browser", "ブラウザー"], ["language", "言語"], ["screen", "画面"], ["window", "窓"], ["scale", "倍率"], ["timezone", "時間帯"], ["site", "サイトの版"]];
     return '<a class="back" href="#/">一覧へもどる</a><article class="card msg"><div class="head"><span class="tag ' + m.kind + '">' + KIND[m.kind] + "</span><time>" + new Date(m.created_at).toLocaleString("ja-JP") + "</time></div><h1>" + esc(title(m)) + "</h1>" +
       (m.kind === "contact" ? '<dl class="kv"><dt>返信用のメール</dt><dd>' + (m.reply_email ? esc(m.reply_email) : "なし") + "</dd></dl>" : "") +
       '<div class="body">' + esc(m.body) + "</div>" + (pics.length ? '<div class="shots">' + pics.map(function (u, i) { return u ? '<a class="shot" href="' + esc(u) + '" download="shot' + (i + 1) + '"><img src="' + esc(u) + '" alt="スクリーンショット ' + (i + 1) + '"></a>' : '<span class="shot">見つかりません</span>'; }).join("") + "</div>" : "") +
       (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + env.map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" +
-      '<section class="card answer"><h2>回答</h2>' + (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
-      '<form data-answer><textarea name="answer" rows="8" required maxlength="8000" placeholder="回答を書く">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">送信すると、回答ともとの文が、自分の Gmail に届きます。' + (m.reply_email ? "届いたメールに「返信」すると、送り先が質問した人（" + esc(m.reply_email) + "）になります。" : "") + "</p></form></section>";
+      '<section class="card answer"><h2>' + (fb ? "状態とメモ" : "回答") + "</h2>" +
+      (fb ? '<div class="states" role="radiogroup" aria-label="状態">' + STATES.map(function (x) { return '<button type="button" data-state="' + x[0] + '" class="s-' + x[1] + ((m.status || "保留") === x[0] ? " on" : "") + '" aria-pressed="' + ((m.status || "保留") === x[0]) + '">' + x[0] + "</button>"; }).join("") + "</div>" : "") +
+      (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
+      '<form data-answer><textarea name="answer" rows="8" maxlength="8000" placeholder="' + (fb ? "メモ（今後すること・直した内容など）" : "回答を書く") + '">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn quiet" type="button" data-save>保存</button><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">「保存」は、ここに残すだけでメールは送りません。「送信」すると、' + (fb ? "メモともとの文が、自分の Gmail に届きます（送った人には届きません）。" : "回答ともとの文が、自分の Gmail に届きます。" + (m.reply_email ? "届いたメールに「返信」すると、送り先が質問した人（" + esc(m.reply_email) + "）になります。" : "")) + "</p></form></section>";
   }
   function draw() {
     bar();
@@ -151,10 +155,28 @@
   });
   document.addEventListener("submit", function (e) {
     var f = e.target.closest("[data-answer]"); if (!f) return; e.preventDefault();
-    var id = route()[1], said = f.querySelector(".said"), b = f.querySelector("button"), text = f.answer.value.trim(); if (!text) return;
+    var id = route()[1], said = f.querySelector(".said"), b = f.querySelector("[type=submit]"), text = f.answer.value.trim();
+    if (!text) { said.className = "said bad"; said.textContent = "送る文を書いてください。"; return; }
     b.disabled = true; said.className = "said"; said.textContent = "送っています…";
-    call("answer", { id: id, answer: text }).then(refresh).then(function () { talk("回答を送りました"); draw(); })
+    call("answer", { id: id, answer: text, status: nowState() }).then(refresh).then(function () { talk("回答を送りました"); draw(); })
       .catch(function (err) { said.className = "said bad"; said.textContent = "送れませんでした：" + err.message; b.disabled = false; });
+  });
+  // 今えらんでいる状態（フィードバックだけ）
+  function nowState() { var on = document.querySelector("[data-state].on"); return on ? on.dataset.state : ""; }
+  // メモと状態を保存する（メールは送らない）
+  function save(msg) {
+    var f = document.querySelector("[data-answer]"); if (!f) return;
+    var id = route()[1], said = f.querySelector(".said"), st = nowState();
+    said.className = "said"; said.textContent = "保存しています…";
+    call("save", { id: id, answer: f.answer.value, status: st }).then(function () {
+      said.textContent = ""; talk(msg || "保存しました");
+      items.forEach(function (m) { if (m.id === id && st) m.status = st; }); bar();
+    }).catch(function (err) { said.className = "said bad"; said.textContent = "保存できませんでした：" + err.message; });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-state]");
+    if (t) { document.querySelectorAll("[data-state]").forEach(function (b) { b.classList.toggle("on", b === t); b.setAttribute("aria-pressed", b === t); }); save("「" + t.dataset.state + "」にしました"); }
+    if (e.target.closest("[data-save]")) save();
   });
   window.addEventListener("hashchange", function () { if (ready) draw(); });
   // 開いている間は、1分ごとと、ページにもどったときに新しい物を見る
