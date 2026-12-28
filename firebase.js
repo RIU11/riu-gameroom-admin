@@ -17,22 +17,22 @@
 
   var steps = [
     ["プロジェクトを作る", function () {
-      return '<ol class="how"><li>「Firebase を開く」を押す（RiuGames2140 のアカウントで開いてください）</li><li>「<b>Firebase プロジェクトを作成</b>」（または「プロジェクトを追加」）</li><li>名前は「<b>riu-gameroom</b>」→「続行」</li><li>「Gemini」や「Google アナリティクス」は<b>オフ</b>のままでよい →「プロジェクトを作成」</li><li>「新しいプロジェクトの準備ができました」→「続行」</li></ol>' +
+      return '<ol class="how"><li>「Firebase を開く」を押す（RiuGames2140 のアカウントで開いてください）</li><li>「<b>Firebase プロジェクトを設定して開始</b>」（または「プロジェクトを作成」）。右の「サンプルアプリ」は押さない</li><li>名前は「<b>riu-gameroom</b>」→「続行」</li><li>「Gemini」や「Google アナリティクス」は<b>オフ</b>のままでよい →「プロジェクトを作成」</li><li>「新しいプロジェクトの準備ができました」→「続行」</li></ol>' +
         '<a class="btn" href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase を開く</a><p class="note">このページにもどってくると、次に進みます。</p>';
     }],
     ["ログインの方法をオンにする", function () {
-      return '<ol class="how"><li>左の「<b>構築</b>」（または「すべてのプロダクト」）→「<b>Authentication</b>」→「始める」</li><li>「ログイン方法」で「<b>メール / パスワード</b>」→ 上のスイッチを<b>有効</b>に（下の「メールリンク」はオフのまま）→「保存」</li><li>「<b>新しいプロバイダを追加</b>」→「<b>Google</b>」→ 右上のスイッチを<b>有効</b>に</li><li>「プロジェクトの公開名」は「<b>RIUのゲーム制作部屋</b>」、「サポートメール」は自分のアドレスを選ぶ →「保存」</li></ol><p class="note">「メール / パスワード」と「Google」の2つが「有効」と出ていれば完了です。</p>';
+      return '<ol class="how"><li>左の「<b>セキュリティ</b>」→「<b>Authentication</b>」→「始める」（右の大きな案内や Gemini は使わなくてよい）</li><li>「ログイン方法」で「<b>メール / パスワード</b>」→ 上のスイッチを<b>有効</b>に（下の「メールリンク」はオフのまま）→「保存」</li><li>「<b>新しいプロバイダを追加</b>」→「<b>Google</b>」→ 右上のスイッチを<b>有効</b>に</li><li>「プロジェクトの公開名」は「<b>RIUのゲーム制作部屋</b>」、「サポートメール」は自分のアドレスを選ぶ →「保存」</li></ol><p class="note">「メール / パスワード」と「Google」の2つが「有効」と出ていれば完了です。</p>';
     }],
     ["サイトの場所を登録する", function () {
       return '<ol class="how"><li>同じ Authentication の上のタブ「<b>設定</b>」→ 左の「<b>承認済みドメイン</b>」</li><li>「<b>ドメインを追加</b>」→ <code>' + SITE + '</code> を入れて「追加」</li></ol><p class="note">「localhost」は最初から入っています。ランチャーはこれで動くので、消さないでください。</p>' +
         '<button class="btn quiet" data-fbcopy="' + SITE + '">' + SITE + ' をコピー</button>';
     }],
     ["データベースを作る", function () {
-      return '<ol class="how"><li>左の「構築」→「<b>Realtime Database</b>」→「<b>データベースを作成</b>」</li><li>場所は「<b>シンガポール（asia-southeast1）</b>」→「次へ」</li><li>「<b>ロックモードで開始</b>」→「有効にする」</li><li>上のタブ「<b>ルール</b>」→ 中の文字を<b>全部消して</b>、下のボタンでコピーした物を貼る →「<b>公開</b>」</li></ol>' +
+      return '<ol class="how"><li>左の「<b>Database と Storage</b>」→「<b>Realtime Database</b>」→「<b>データベースを作成</b>」</li><li>場所は「<b>シンガポール（asia-southeast1）</b>」→「次へ」</li><li>「<b>ロックモードで開始</b>」→「有効にする」</li><li>上のタブ「<b>ルール</b>」→ 中の文字を<b>全部消して</b>、下のボタンでコピーした物を貼る →「<b>公開</b>」</li></ol>' +
         '<button class="btn" data-fbrules>決まり（ルール）をコピー</button><p class="note">決まりは、だれが何を読み書きできるかです。たとえば、フレンドだけがあなたのオンライン状態を見られる、同じ名前は付けられない、などが書いてあります。</p>';
     }],
     ["サイト用の設定をもらう", function () {
-      return '<ol class="how"><li>左上の<b>歯車</b> →「<b>プロジェクトの設定</b>」</li><li>下の「マイアプリ」で、<b>&lt;/&gt;</b>（ウェブ）のボタン</li><li>ニックネームは「<b>サイト</b>」、「Firebase Hosting も設定する」は<b>チェックしない</b> →「アプリを登録」</li><li>出てきた <code>const firebaseConfig = { … };</code> を、<b>{ から } まで全部</b>コピーして、下に貼る</li></ol>' +
+      return '<ol class="how"><li>左の「<b>設定</b>」（歯車）→「<b>全般</b>」（プロジェクトの設定）</li><li>下の「マイアプリ」で、<b>&lt;/&gt;</b>（ウェブ）のボタン</li><li>ニックネームは「<b>サイト</b>」、「Firebase Hosting も設定する」は<b>チェックしない</b> →「アプリを登録」</li><li>出てきた <code>const firebaseConfig = { … };</code> を、<b>{ から } まで全部</b>コピーして、下に貼る</li></ol>' +
         '<label class="f"><span>firebaseConfig を貼る</span><textarea id="fbconf" rows="7" spellcheck="false" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  …&#10;};"></textarea></label><p class="said" id="fbsaid"></p>' +
         '<p class="note">この値は、サイトに入れてだれでも見られる物です（秘密の値ではありません）。守りは、前の手順の「決まり」でかけています。</p>';
     }],
