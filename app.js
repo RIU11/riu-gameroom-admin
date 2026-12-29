@@ -4,7 +4,7 @@
   "use strict";
   var page = document.getElementById("page"), acts = document.getElementById("acts");
   var STATES = [["保留", "hold"], ["要検討", "todo"], ["解決済み", "solved"]], SCLS = { "保留": "hold", "要検討": "todo", "解決済み": "solved" };
-  var URLKEY = "riuadmin:gas", KEY = "riuadmin:key", KIND = { feedback: "フィードバック", contact: "お問い合わせ" };
+  var URLKEY = "riuadmin:gas", KEY = "riuadmin:key"; // kind が feedback の物は、2026-12-30 より前に届いた、メールアドレスの無い物
   // 学校や会社のアカウント（/a/macros/…/）や、いくつかのアカウントでログインしているとき（/u/1/）の形も受け付けて、ふつうの形に直す
   var GAS = /https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)(?:\/u\/\d+)?\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/;
   function plain(id) { return "https://script.google.com/macros/s/" + id + "/exec"; }
@@ -78,7 +78,7 @@
   function stateOf(m) { return m.status || (m.answered_at ? "解決済み" : "保留"); }
   // Google 側のコードが前の版のときだけ出す案内
   function oldNote() {
-    return old ? '<section class="card warn"><b>お問い合わせの状態の保存と、画像つきフィードバックの受け取りには、Google 側のコードの貼りかえが1回だけ必要です。</b><ol class="how"><li><button class="link" data-copy="Code.gs">コードをコピー</button></li><li><a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a> で、今使っているプロジェクトを開く</li><li>中の文字を全部消して貼り、保存する（Ctrl + A → Ctrl + V → Ctrl + S）</li><li>上の関数の選択を「<b>mailTest</b>」にして「<b>実行</b>」→ 承認の画面が出たら「<b>すべて選択</b>」→「続行」（画像を置くドライブの許可が入り、確認のメールが届きます）</li><li>「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」→「デプロイ」</li></ol><p class="note">終わったら、このページを読み直してください。URL と合い鍵は変わりません。</p></section>' : "";
+    return old ? '<section class="card warn"><b>お問い合わせの状態の保存と、画像の受け取りには、Google 側のコードの貼りかえが1回だけ必要です。</b><ol class="how"><li><button class="link" data-copy="Code.gs">コードをコピー</button></li><li><a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a> で、今使っているプロジェクトを開く</li><li>中の文字を全部消して貼り、保存する（Ctrl + A → Ctrl + V → Ctrl + S）</li><li>上の関数の選択を「<b>mailTest</b>」にして「<b>実行</b>」→ 承認の画面が出たら「<b>すべて選択</b>」→「続行」（画像を置くドライブの許可が入り、確認のメールが届きます）</li><li>「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」→「デプロイ」</li></ol><p class="note">終わったら、このページを読み直してください。URL と合い鍵は変わりません。</p></section>' : "";
   }
   function bar() {
     acts.innerHTML = ready ? '<button class="ask" data-share>ほかの端末で開く</button>' : "";
@@ -87,14 +87,14 @@
   }
   function list() {
     return '<div class="titlebar"><h1 class="title">届いた物</h1><a class="link" href="#/firebase">アカウントとフレンドの準備 ›</a></div>' + oldNote() + (items.length ? '<ul class="list">' + items.map(function (m) {
-      return '<li><a href="#/m/' + m.id + '" class="row' + (stateOf(m) === "解決済み" ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + (m.kind === "contact" && m.answered_at ? ' <em class="pic">回答済み</em>' : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + '<span class="st s-' + (SCLS[stateOf(m)] || "hold") + '">' + esc(stateOf(m)) + "</span>" + "<time>" + when(m.created_at) + "</time></a></li>";
+      return '<li><a href="#/m/' + m.id + '" class="row' + (stateOf(m) === "解決済み" ? " done" : "") + '"><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + (m.kind === "contact" && m.answered_at ? ' <em class="pic">回答済み</em>' : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + '<span class="st s-' + (SCLS[stateOf(m)] || "hold") + '">' + esc(stateOf(m)) + "</span>" + "<time>" + when(m.created_at) + "</time></a></li>";
     }).join("") + "</ul>" : '<p class="empty">まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。</p>');
   }
   function detail(m, pics) {
     var fb = m.kind === "feedback";
     var env = [["page", "ページ"], ["browser", "ブラウザー"], ["language", "言語"], ["screen", "画面"], ["window", "窓"], ["scale", "倍率"], ["timezone", "時間帯"], ["site", "サイトの版"]];
-    return '<a class="back" href="#/">一覧へもどる</a><article class="card msg"><div class="head"><span class="tag ' + m.kind + '">' + KIND[m.kind] + "</span><time>" + new Date(m.created_at).toLocaleString("ja-JP") + "</time></div><h1>" + esc(title(m)) + "</h1>" +
-      (m.kind === "contact" ? '<dl class="kv"><dt>返信用のメール</dt><dd>' + (m.reply_email ? esc(m.reply_email) : "なし") + "</dd></dl>" : "") +
+    return '<a class="back" href="#/">一覧へもどる</a><article class="card msg"><div class="head"><time>' + new Date(m.created_at).toLocaleString("ja-JP") + "</time></div><h1>" + esc(title(m)) + "</h1>" +
+      ('<dl class="kv"><dt>返信用のメール</dt><dd>' + (m.reply_email ? esc(m.reply_email) : "なし") + "</dd></dl>") +
       '<div class="body">' + esc(m.body) + "</div>" + (pics.length ? '<div class="shots">' + pics.map(function (u, i) { return u ? '<a class="shot" href="' + esc(u) + '" download="shot' + (i + 1) + '"><img src="' + esc(u) + '" alt="スクリーンショット ' + (i + 1) + '"></a>' : '<span class="shot">見つかりません</span>'; }).join("") + "</div>" : "") +
       (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + env.map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" + (fb ? "" : oldNote()) +
       '<section class="card answer"><h2>' + (fb ? "状態とメモ" : "状態と回答") + "</h2>" +

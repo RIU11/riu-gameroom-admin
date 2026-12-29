@@ -97,7 +97,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
   .acts{padding-top:10px}
   main{padding:20px 14px 60px}
   .card{padding:20px 18px}
-  .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tag time" "main main" "st st";gap:4px 10px;padding:12px 6px}
+  .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main main" "st time";gap:4px 10px;padding:12px 6px}
   .row .tag{grid-area:tag}.row time{grid-area:time}.row .main{grid-area:main}.row .st{grid-area:st;justify-self:start;padding:1px 10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -111,7 +111,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--mark);outline-of
 .env .kv{margin-top:8px;font-size:13px}
 
 /* 一覧だけの形 */
-.row{grid-template-columns:120px minmax(0,1fr) 80px 110px}
+.row{grid-template-columns:minmax(0,1fr) 80px 110px}
 .row .st{background:none;border:0;color:var(--soft);font-weight:900;font-size:13px}
 .row.done b,.row.done small{color:var(--soft)}
 @media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .st:empty{display:none}}
