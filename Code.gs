@@ -5,7 +5,7 @@
 // 回答は自分の Gmail から自分あてに送る（返信先は質問した人）
 
 var COLS = ["id", "届いた日時", "種類", "用件", "本文", "返信用メール", "画像", "環境", "メモ", "回答した日時", "状態"];
-var VERSION = 2; // 管理ページが、新しいコードに貼りかえてあるかを見分ける番号
+var VERSION = 3; // 管理ページが、新しいコードに貼りかえてあるかを見分ける番号
 var STATES = ["保留", "要検討", "解決済み"]; // フィードバックとお問い合わせの状態（新しく届いた物は保留）
 var KINDS = { feedback: "フィードバック", contact: "お問い合わせ" };
 
@@ -49,14 +49,16 @@ function receive(m) {
   var body = String(m.body || "").trim().slice(0, 4000), subject = String(m.subject || "").trim().slice(0, 120), mail = String(m.reply_email || "").trim().slice(0, 200);
   if (!body) return { error: "本文が空です" };
   if (kind === "contact" && !/^[^@\s]+@[^@\s]+$/.test(mail)) return { error: "返信用のメールアドレスを確かめてください" };
-  var id = Utilities.getUuid(), shots = [];
+  var id = Utilities.getUuid(), shots = [], lost = 0;
   (m.shots || []).slice(0, 3).forEach(function (s, i) {
     if (!/^image\/(png|jpeg|webp|gif)$/.test(s.type || "")) return;
     var bytes = Utilities.base64Decode(String(s.data || ""));
     if (bytes.length > 5 * 1024 * 1024) return;
-    var file = folder().createFile(Utilities.newBlob(bytes, s.type, id + "-" + (i + 1) + "." + s.type.split("/")[1]));
-    shots.push(file.getId());
+    // 画像を置けなくても（ドライブの許可が無いなど）、文は必ず受け取る
+    try { shots.push(folder().createFile(Utilities.newBlob(bytes, s.type, id + "-" + (i + 1) + "." + s.type.split("/")[1])).getId()); }
+    catch (err) { lost++; console.error(err); }
   });
+  if (lost) body += "\n\n（画像を" + lost + "枚受け取れませんでした。Apps Script で mailTest を実行して、ドライブの許可を入れてください）";
   var info = m.info ? JSON.stringify(m.info).slice(0, 3000) : "";
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { sheet().appendRow([id, new Date(), KINDS[kind], subject, body, kind === "contact" ? mail : "", shots.join(","), info, "", "", "保留"]); } finally { lock.releaseLock(); }
@@ -122,6 +124,7 @@ function rows() {
 // 許可を入れるための関数：Apps Script の画面で「mailTest」を選んで実行し、承認の画面で「すべて選択」→「続行」
 // （表・フォルダーを作り、自分あてに確認のメールを1通送る）
 function mailTest() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL); // 足りない許可があれば、ここで承認の画面が出る
   sheet(); folder();
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "RIUのゲーム制作部屋：メールの確認", "メールの許可が入りました。このメールは消してかまいません。");
 }

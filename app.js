@@ -78,7 +78,7 @@
   function stateOf(m) { return m.status || (m.answered_at ? "解決済み" : "保留"); }
   // Google 側のコードが前の版のときだけ出す案内
   function oldNote() {
-    return old ? '<section class="card warn"><b>お問い合わせの状態を保存するには、Google 側のコードの貼りかえが1回だけ必要です。</b><ol class="how"><li><button class="link" data-copy="Code.gs">コードをコピー</button></li><li><a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a> で、今使っているプロジェクトを開く</li><li>中の文字を全部消して貼り、保存する（Ctrl + A → Ctrl + V → Ctrl + S）</li><li>「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」→「デプロイ」</li></ol><p class="note">終わったら、このページを読み直してください。URL と合い鍵は変わりません。</p></section>' : "";
+    return old ? '<section class="card warn"><b>お問い合わせの状態の保存と、画像つきフィードバックの受け取りには、Google 側のコードの貼りかえが1回だけ必要です。</b><ol class="how"><li><button class="link" data-copy="Code.gs">コードをコピー</button></li><li><a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a> で、今使っているプロジェクトを開く</li><li>中の文字を全部消して貼り、保存する（Ctrl + A → Ctrl + V → Ctrl + S）</li><li>上の関数の選択を「<b>mailTest</b>」にして「<b>実行</b>」→ 承認の画面が出たら「<b>すべて選択</b>」→「続行」（画像を置くドライブの許可が入り、確認のメールが届きます）</li><li>「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」→「デプロイ」</li></ol><p class="note">終わったら、このページを読み直してください。URL と合い鍵は変わりません。</p></section>' : "";
   }
   function bar() {
     acts.innerHTML = ready ? '<button class="ask" data-share>ほかの端末で開く</button>' : "";
@@ -111,7 +111,7 @@
     call("get", { id: r[1] }).then(function (j) { if (route()[1] === r[1]) page.innerHTML = detail(j.item, j.pics || []); })
       .catch(function (e) { page.innerHTML = '<a class="back" href="#/">一覧へもどる</a><p class="empty">' + esc(e.message) + "</p>"; });
   }
-  function refresh() { return call("list").then(function (j) { items = j.items || []; old = !(j.version >= 2); }); }
+  function refresh() { return call("list").then(function (j) { items = j.items || []; old = !(j.version >= 3); }); }
 
   // 足りない物を順に確かめて、その画面を出す
   function start() {
