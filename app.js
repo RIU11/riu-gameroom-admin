@@ -8,7 +8,7 @@
   // 学校や会社のアカウント（/a/macros/…/）や、いくつかのアカウントでログインしているとき（/u/1/）の形も受け付けて、ふつうの形に直す
   var GAS = /https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)(?:\/u\/\d+)?\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/;
   function plain(id) { return "https://script.google.com/macros/s/" + id + "/exec"; }
-  var gas = pickUrl(), key = pickKey(), items = [], ready = false;
+  var gas = pickUrl(), key = pickKey(), items = [], ready = false, old = false;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function when(t) { var d = new Date(t); return d.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) + " " + d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }); }
@@ -75,14 +75,19 @@
   function failView(msg) { page.innerHTML = '<section class="card narrow"><h2>つながりません</h2><p>' + esc(msg) + '</p><button class="btn quiet" data-reset>URL を入れ直す</button></section>'; }
 
   // ---------------------------------------------------------------- 一覧と回答
+  function stateOf(m) { return m.status || (m.answered_at ? "解決済み" : "保留"); }
+  // Google 側のコードが前の版のときだけ出す案内
+  function oldNote() {
+    return old ? '<section class="card warn"><b>お問い合わせの状態を保存するには、Google 側のコードの貼りかえが1回だけ必要です。</b><ol class="how"><li><button class="link" data-copy="Code.gs">コードをコピー</button></li><li><a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a> で、今使っているプロジェクトを開く</li><li>中の文字を全部消して貼り、保存する（Ctrl + A → Ctrl + V → Ctrl + S）</li><li>「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョンを「<b>新しいバージョン</b>」→「デプロイ」</li></ol><p class="note">終わったら、このページを読み直してください。URL と合い鍵は変わりません。</p></section>' : "";
+  }
   function bar() {
     acts.innerHTML = ready ? '<button class="ask" data-share>ほかの端末で開く</button>' : "";
-    var n = items.filter(function (m) { return m.kind === "contact" ? !m.answered_at : m.status === "要検討"; }).length; // 返事がまだのお問い合わせと、要検討のフィードバック
+    var n = items.filter(function (m) { return stateOf(m) === "要検討" || m.kind === "contact" && !m.answered_at && stateOf(m) !== "解決済み"; }).length; // 要検討の物と、返事がまだのお問い合わせ（解決済みにした物は数えない）
     document.title = (n ? "(" + n + ") " : "") + "管理｜RIUのゲーム制作部屋";
   }
   function list() {
-    return '<div class="titlebar"><h1 class="title">届いた物</h1><a class="link" href="#/firebase">アカウントとフレンドの準備 ›</a></div>' + (items.length ? '<ul class="list">' + items.map(function (m) {
-      return '<li><a href="#/m/' + m.id + '" class="row' + ((m.kind === "contact" ? m.answered_at : m.status === "解決済み") ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + (m.kind === "feedback" ? '<span class="st s-' + (SCLS[m.status] || "hold") + '">' + esc(m.status || "保留") + "</span>" : '<span class="st">' + (m.answered_at ? "回答済み" : "") + "</span>") + "<time>" + when(m.created_at) + "</time></a></li>";
+    return '<div class="titlebar"><h1 class="title">届いた物</h1><a class="link" href="#/firebase">アカウントとフレンドの準備 ›</a></div>' + oldNote() + (items.length ? '<ul class="list">' + items.map(function (m) {
+      return '<li><a href="#/m/' + m.id + '" class="row' + (stateOf(m) === "解決済み" ? " done" : "") + '"><span class="tag ' + m.kind + '">' + KIND[m.kind] + '</span><span class="main"><b>' + esc(title(m)) + (m.shots && m.shots.length ? ' <em class="pic">画像 ' + m.shots.length + "</em>" : "") + (m.kind === "contact" && m.answered_at ? ' <em class="pic">回答済み</em>' : "") + "</b><small>" + esc(m.body.slice(0, 90)) + '</small></span>' + '<span class="st s-' + (SCLS[stateOf(m)] || "hold") + '">' + esc(stateOf(m)) + "</span>" + "<time>" + when(m.created_at) + "</time></a></li>";
     }).join("") + "</ul>" : '<p class="empty">まだ何も届いていません。公開サイトのフォームから届くと、ここに出ます。</p>');
   }
   function detail(m, pics) {
@@ -91,9 +96,9 @@
     return '<a class="back" href="#/">一覧へもどる</a><article class="card msg"><div class="head"><span class="tag ' + m.kind + '">' + KIND[m.kind] + "</span><time>" + new Date(m.created_at).toLocaleString("ja-JP") + "</time></div><h1>" + esc(title(m)) + "</h1>" +
       (m.kind === "contact" ? '<dl class="kv"><dt>返信用のメール</dt><dd>' + (m.reply_email ? esc(m.reply_email) : "なし") + "</dd></dl>" : "") +
       '<div class="body">' + esc(m.body) + "</div>" + (pics.length ? '<div class="shots">' + pics.map(function (u, i) { return u ? '<a class="shot" href="' + esc(u) + '" download="shot' + (i + 1) + '"><img src="' + esc(u) + '" alt="スクリーンショット ' + (i + 1) + '"></a>' : '<span class="shot">見つかりません</span>'; }).join("") + "</div>" : "") +
-      (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + env.map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" +
-      '<section class="card answer"><h2>' + (fb ? "状態とメモ" : "回答") + "</h2>" +
-      (fb ? '<div class="states" role="radiogroup" aria-label="状態">' + STATES.map(function (x) { return '<button type="button" data-state="' + x[0] + '" class="s-' + x[1] + ((m.status || "保留") === x[0] ? " on" : "") + '" aria-pressed="' + ((m.status || "保留") === x[0]) + '">' + x[0] + "</button>"; }).join("") + "</div>" : "") +
+      (m.info ? '<details class="env"><summary>環境の情報</summary><dl class="kv">' + env.map(function (k) { return m.info[k[0]] != null ? "<dt>" + k[1] + "</dt><dd>" + esc(m.info[k[0]]) + "</dd>" : ""; }).join("") + "</dl></details>" : "") + "</article>" + (fb ? "" : oldNote()) +
+      '<section class="card answer"><h2>' + (fb ? "状態とメモ" : "状態と回答") + "</h2>" +
+      '<div class="states" role="radiogroup" aria-label="状態">' + STATES.map(function (x) { return '<button type="button" data-state="' + x[0] + '" class="s-' + x[1] + (stateOf(m) === x[0] ? " on" : "") + '" aria-pressed="' + (stateOf(m) === x[0]) + '">' + x[0] + "</button>"; }).join("") + "</div>" +
       (m.answered_at ? '<p class="note">' + new Date(m.answered_at).toLocaleString("ja-JP") + " に送りました。直して、もう一度送ることもできます。</p>" : "") +
       '<form data-answer' + (m.kind === "contact" && m.reply_email ? ' data-to="' + esc(m.reply_email) + '"' : "") + '><textarea name="answer" rows="8" maxlength="8000" placeholder="' + (fb ? "メモ（今後すること・直した内容など）" : "回答を書く") + '">' + esc(m.answer || "") + '</textarea><div class="two"><button class="btn quiet" type="button" data-save>保存</button><button class="btn" type="submit">送信</button></div><p class="said"></p><p class="note">「保存」は、ここに残すだけでメールは送りません。「送信」すると、' + (fb ? "メモともとの文が、自分の Gmail に届きます（送った人には届きません）。" : (m.reply_email ? "質問した人（" + esc(m.reply_email) + "）に、あなたの Gmail から回答が届きます。控えは自分にも届き、相手が返信すると自分の Gmail に来ます。" : "返信用のメールがないので、自分の Gmail に届きます。")) + "</p></form></section>";
   }
@@ -106,7 +111,7 @@
     call("get", { id: r[1] }).then(function (j) { if (route()[1] === r[1]) page.innerHTML = detail(j.item, j.pics || []); })
       .catch(function (e) { page.innerHTML = '<a class="back" href="#/">一覧へもどる</a><p class="empty">' + esc(e.message) + "</p>"; });
   }
-  function refresh() { return call("list").then(function (j) { items = j.items || []; }); }
+  function refresh() { return call("list").then(function (j) { items = j.items || []; old = !(j.version >= 2); }); }
 
   // 足りない物を順に確かめて、その画面を出す
   function start() {
@@ -164,7 +169,7 @@
     call("answer", { id: id, answer: text, status: nowState() }).then(refresh).then(function () { talk(to ? "回答を送りました" : "送りました"); draw(); })
       .catch(function (err) { said.className = "said bad"; said.textContent = "送れませんでした：" + err.message; b.disabled = false; });
   });
-  // 今えらんでいる状態（フィードバックだけ）
+  // 今えらんでいる状態
   function nowState() { var on = document.querySelector("[data-state].on"); return on ? on.dataset.state : ""; }
   // メモと状態を保存する（メールは送らない）
   function save(msg) {
@@ -172,6 +177,8 @@
     var id = route()[1], said = f.querySelector(".said"), st = nowState();
     said.className = "said"; said.textContent = "保存しています…";
     call("save", { id: id, answer: f.answer.value, status: st }).then(function () {
+      // Google 側が前の版だと、お問い合わせの状態は保存されない
+      if (old && items.some(function (m) { return m.id === id && m.kind === "contact"; })) { talk("状態は保存できていません（コードの貼りかえが必要です）", true); draw(); return; }
       said.textContent = ""; talk(msg || "保存しました");
       items.forEach(function (m) { if (m.id === id && st) m.status = st; }); bar();
     }).catch(function (err) { said.className = "said bad"; said.textContent = "保存できませんでした：" + err.message; });

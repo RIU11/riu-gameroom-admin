@@ -5,7 +5,8 @@
 // 回答は自分の Gmail から自分あてに送る（返信先は質問した人）
 
 var COLS = ["id", "届いた日時", "種類", "用件", "本文", "返信用メール", "画像", "環境", "メモ", "回答した日時", "状態"];
-var STATES = ["保留", "要検討", "解決済み"]; // フィードバックの状態（新しく届いた物は保留）
+var VERSION = 2; // 管理ページが、新しいコードに貼りかえてあるかを見分ける番号
+var STATES = ["保留", "要検討", "解決済み"]; // フィードバックとお問い合わせの状態（新しく届いた物は保留）
 var KINDS = { feedback: "フィードバック", contact: "お問い合わせ" };
 
 function doGet() { return out({ ok: true, name: "riu-gameroom" }); }
@@ -58,7 +59,7 @@ function receive(m) {
   });
   var info = m.info ? JSON.stringify(m.info).slice(0, 3000) : "";
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try { sheet().appendRow([id, new Date(), KINDS[kind], subject, body, kind === "contact" ? mail : "", shots.join(","), info, "", "", kind === "feedback" ? "保留" : ""]); } finally { lock.releaseLock(); }
+  try { sheet().appendRow([id, new Date(), KINDS[kind], subject, body, kind === "contact" ? mail : "", shots.join(","), info, "", "", "保留"]); } finally { lock.releaseLock(); }
   return { ok: true };
 }
 
@@ -76,7 +77,7 @@ function admin(m) {
   if (digest(key) !== saved) return { error: "合い鍵がちがいます", denied: true };
 
   if (m.action === "check") return { ok: true, mail: true };
-  if (m.action === "list") return { items: rows().map(function (r) { return { id: r.id, created_at: r.created_at, kind: r.kind, subject: r.subject, body: r.body.slice(0, 200), shots: r.shots, answered_at: r.answered_at, status: r.status }; }) };
+  if (m.action === "list") return { version: VERSION, items: rows().map(function (r) { return { id: r.id, created_at: r.created_at, kind: r.kind, subject: r.subject, body: r.body.slice(0, 200), shots: r.shots, answered_at: r.answered_at, status: r.status }; }) };
   var r = rows().filter(function (x) { return x.id === m.id; })[0];
   if (!r) return { error: "見つかりません" };
   if (m.action === "get") {
@@ -85,9 +86,9 @@ function admin(m) {
   }
   // メモと状態だけ保存する（メールは送らない）
   if (m.action === "save") {
-    var st = r.kind === "feedback" && STATES.indexOf(m.status) >= 0 ? m.status : r.status;
+    var st = STATES.indexOf(m.status) >= 0 ? m.status : r.status;
     var sh0 = sheet(); sh0.getRange(r.row, 9).setValue(String(m.answer || "").slice(0, 8000)); sh0.getRange(r.row, 11).setValue(st);
-    return { ok: true };
+    return { ok: true, status: st };
   }
   if (m.action === "answer") {
     var answer = String(m.answer || "").trim().slice(0, 8000);
@@ -103,7 +104,7 @@ function admin(m) {
       MailApp.sendEmail(me, "【メモ】" + r.body.split("\n")[0].slice(0, 40), answer + quote, { name: "RIUのゲーム制作部屋" });
     }
     var sh = sheet(); sh.getRange(r.row, 9, 1, 2).setValues([[answer, new Date()]]);
-    if (r.kind === "feedback" && STATES.indexOf(m.status) >= 0) sh.getRange(r.row, 11).setValue(m.status);
+    if (STATES.indexOf(m.status) >= 0) sh.getRange(r.row, 11).setValue(m.status);
     return { ok: true };
   }
   return { error: "知らない頼みです" };
@@ -114,7 +115,7 @@ function rows() {
     var info = null; try { info = v[7] ? JSON.parse(v[7]) : null; } catch (err) { info = null; }
     return { row: i + 2, id: String(v[0]), created_at: v[1] ? new Date(v[1]).toISOString() : "", kind: v[2] === "お問い合わせ" ? "contact" : "feedback", subject: String(v[3] || ""), body: String(v[4] || ""), reply_email: String(v[5] || ""),
       shots: v[6] ? String(v[6]).split(",") : [], info: info, answer: String(v[8] || ""), answered_at: v[9] ? new Date(v[9]).toISOString() : null,
-      status: v[2] === "お問い合わせ" ? "" : (STATES.indexOf(String(v[10])) >= 0 ? String(v[10]) : "保留") };
+      status: STATES.indexOf(String(v[10])) >= 0 ? String(v[10]) : (v[2] === "お問い合わせ" && v[9] ? "解決済み" : "保留") }; // 状態がまだ無い前のお問い合わせは、回答していれば解決済み
   }).reverse();
 }
 
